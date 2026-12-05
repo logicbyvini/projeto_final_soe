@@ -1,83 +1,217 @@
-# Driver Drowsiness & Distraction Detection System (DMS)
+# SOE — Sistema de Monitoramento de Sonolência do Motorista
 
-Sistema embarcado autônomo e de alta performance desenvolvido em C/C++ para detecção de sonolência e distração de motoristas em tempo real. O sistema utiliza a câmera SmartCam S600 integrada a uma Raspberry Pi 4 Model B, executando um pipeline multithreading determinístico com atuação local via GPIO e telemetria remota desacoplada.
+Projeto embarcado para detectar fechamento prolongado dos olhos, acionar alerta
+sonoro local e transmitir eventos para um servidor privado.
 
-Este repositório faz parte das avaliações práticas da disciplina Sistemas Operacionais Embarcados da Universidade de Brasília (UnB).
+**Versão:** 4.2.0  
+**Plataforma:** Raspberry Pi 3 Model B / Raspberry Pi OS  
+**Linguagens:** C e C++  
+**Visão computacional:** OpenCV (Haar e LBF/Facemark)  
+**Telemetria:** TCP + JSON Lines  
+**Servidor:** Python + SQLite + Flask/Waitress  
+**Rede privada:** Tailscale
 
----
-
-## Integrantes da Dupla
-
-* Vinícius Eduardo Lopes da Silva - Matrícula: 202024061
-* Gabriel Hajime Yamaoka Sebata - Matrícula: 200018108
-
----
-
-## O Cenário: A Threat Behind the Wheel
-
-Imagine um motorista de caminhão enfrentando a terceira hora seguida de viagem em uma rodovia sem iluminação na madrugada. O cansaço se acumula de forma silenciosa. Aos poucos, as pálpebras começam a pesar e a velocidade de reação diminui drasticamente. Em um piscar de olhos prolongado, no chamado microsono , o veículo percorre dezenas de metros completamente sem controle. Não há tempo para frear; a colisão acontece antes mesmo que o motorista perceba o perigo.
-
-Segundo dados da Associação Brasileira de Medicina de Tráfego (ABRAMET, 2021), o sono e a fadiga estão associados a até 40% dos acidentes de trânsito no Brasil. A probabilidade de acidentes graves durante a madrugada chega a ser mais de três vezes maior do que no período diurno, e colisões causadas por microsonos se destacam pela ausência de marcas de frenagem na pista.
-
-A maioria das soluções de visão computacional convencionais falha justamente no momento de maior risco: na escuridão da cabine durante a noite ou por falta de latência determinística no acionamento do alarme.
-
----
-
-## A Solução Embarcada
-
-Para responder a essa ameaça silenciosa, este projeto propõe o desenvolvimento de um Driver Monitoring System (DMS) autônomo, não invasivo e de baixíssima latência voltado para o setor de transporte de cargas e gestão de frotas rodoviárias.
-
-Utilizando a câmera inteligente **SmartCam S600** integrada a uma **Raspberry Pi 4 Model B**, o sistema enxerga com clareza o rosto do motorista na cabine do veículo com alta estabilidade de sinal via interface USB/UVC.
-
-Desenvolvida em C nativo sobre o sistema operacional Linux embarcado na Raspberry Pi 4, a aplicação processa o fluxo de vídeo via POSIX Threads (pthread) sob o modelo Produtor-Consumidor para extrair marcos faciais e monitorar em tempo real:
-
-* **Fadiga / Microsono:** Cálculo da Razão de Abertura Ocular (Eye Aspect Ratio - EAR) com validação temporal ($\ge 15$ frames a 30 FPS, equivalente a $\ge 500\text{ ms}$, segundo Soukupová & Čech, 2016 e Wierwille et al., 1994).
-* **Distração:** Verificação do desvio angular da cabeça em relação à via por tempo superior a 2 segundos.
-* **Telemetria Desacoplada:** Transmissão de logs e eventos de risco para um servidor central sem bloquear o loop visual local.
-
-Ao identificar o estado crítico, o sistema aciona de forma determinística um alarme sonoro via GPIO em menos de 100 ms, tempo suficiente para acordar o motorista e evitar uma tragédia.
-
----
-
-## Arquitetura de Hardware
-
-| Componente | Função |
-| :--- | :--- |
-| **Raspberry Pi 4 Model B** | Processamento central (Broadcom BCM2711 Quad-Core ARM Cortex-A72 @ 1.5GHz) |
-| **SmartCam S600** | Captura contínua de fluxo de vídeo (Interface USB / V4L2 UVC) |
-| **Buzzer Ativo + Transistor** | Atuador de alarme sonoro de baixa latência via pino GPIO (`libgpiod`) |
-
----
-
-## Arquitetura de Software & SOE
-
-O software é estruturado em C/C++ utilizando POSIX Threads (`pthread`) sob o modelo Produtor-Consumidor com buffers circulantes:
-
-* **Thread 1 - Captura (`capture_thread`):** Interface direta com V4L2 (Video4Linux2) para aquisição de quadros da SmartCam S600 sem bloqueio de memória (640x480 a 30 FPS).
-* **Thread 2 - Processamento (`processing_thread`):** Extração de pontos de controle faciais e cálculo geométrico do EAR e orientação facial.
-* **Thread 3 - Atuação (`gpio_thread`):** Monitoramento dos contadores de alerta e acionamento direto do buzzer via registradores/GPIO com latência < 100 ms.
-* **Thread 4 - Telemetria (`server_comm_thread`):** Envio assíncrono de alertas e métricas para servidor remoto via Sockets/HTTP.
-
----
-
-## Documentação do Projeto
-
-* [PC1 - Proposta do Projeto (TAP, Requisitos e EAP)](./PC1_Proposta_do_Projeto.md)
-
----
-
-## Estrutura do Repositório
+## Arquitetura
 
 ```text
-.
-├── docs/                      # Diagramas e documentação adicional
-├── include/                   # Arquivos de cabeçalho (.h)
-├── src/                       # Código-fonte em C/C++
-│   ├── main.c                 # Inicialização e gerenciamento de pthreads
-│   ├── capture.c              # Thread de captura de vídeo V4L2 (SmartCam S600)
-│   ├── detector.c             # Algoritmo de visão computacional (EAR)
-│   ├── gpio.c                 # Manipulação dos pinos GPIO (Buzzer)
-│   └── telemetry.c            # Thread de telemetria remota
-├── Makefile                   # Script de compilação
-├── PC1_Proposta_do_Projeto.md # Documentação da Proposta (PC1)
-└── README.md                  # Apresentação principal
+SmartCam S600
+    |
+    v
+Raspberry Pi 3 Model B
+    |-- V4L2 / captura de quadros
+    |-- OpenCV: detecção facial frontal e de perfil
+    |-- LBF: landmarks faciais e EAR individual por olho
+    |-- Máquina de estados de sonolência
+    |-- GPIO17 + transistor BC547 + buzzer passivo
+    |-- Log local JSON Lines
+    |
+    | TCP / JSON Lines pela rede Tailscale
+    v
+VPS Azure (Ubuntu)
+    |-- Receptor TCP :5000
+    |-- Validação e armazenamento SQLite
+    |-- Painel Flask + Waitress :8000 (localhost)
+    |
+    v
+Tailscale Serve / HTTPS privado
+    |
+    v
+Notebook autorizado no tailnet
+```
+
+O processamento de vídeo e a decisão de alarme são executados na Raspberry Pi.
+A VPS recebe eventos de telemetria; não recebe nem processa o vídeo.
+
+## Configuração operacional V4.2
+
+Os parâmetros abaixo refletem o último ensaio prático relatado com a câmera
+instalada aproximadamente 45° na diagonal e acima da linha dos olhos.
+
+| Parâmetro | Valor |
+|---|---:|
+| Resolução solicitada | 640 × 480 |
+| Taxa solicitada | 30 FPS |
+| Método ocular | LBF + EAR |
+| Referência ocular | Calibração independente por olho |
+| Limiar de fechamento | 0,78 × EAR de referência |
+| Limiar de abertura | 0,82 × EAR de referência |
+| Fechamento para microsono | 2.000 ms |
+| Sono profundo | 2.000 ms |
+| Confirmação de reabertura | 450 ms + 3 quadros |
+| Detector facial | Haar frontal + frontal alternativo + perfil |
+| Buzzer | Passivo |
+| GPIO | BCM 17 (pino físico 11) |
+| Identificação | `DMS_001` |
+
+A confirmação de reabertura de 450 ms foi escolhida após ensaio prático porque
+melhorou o desligamento do buzzer quando os olhos reabrem, mantendo confirmação
+temporal contra oscilações de classificação. O atraso observado deve ser medido
+novamente em testes controlados.
+
+**Importante:** o LBF é um modelo clássico de landmarks e não foi treinado
+especificamente para câmera elevada a 45°. O resultado depende de os pontos
+oculares acompanharem corretamente as pálpebras. A calibração não corrige
+landmarks incorretos ou olhos ocluídos.
+
+## Estrutura
+
+- `main.c`: inicialização, opções de execução e integração dos módulos.
+- `vision_detector.cpp/.h`: detecção facial, landmarks, classificação ocular e EAR.
+- `drowsiness.c/.h`: máquina de estados e temporização de alertas.
+- `buzzer.c/.h`: padrões sonoros para buzzer ativo/passivo.
+- `gpio_rpi.c/.h`: acesso ao GPIO da Raspberry Pi.
+- `capture_v4l2.c/.h`: captura por V4L2.
+- `frame_ring.c/.h`: buffer circular de quadros.
+- `telemetry.c/.h`: registro local e transmissão TCP.
+- `tests/`: testes automatizados da FSM e runtime.
+- `production/`: servidor TCP, banco SQLite e painel web.
+- `docs/`: validação, arquitetura e procedimentos.
+- `dsm-monitor.service`: serviço systemd do DMS na Raspberry.
+
+## Requisitos e compilação
+
+Na Raspberry:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential pkg-config \
+  libopencv-dev libopencv-contrib-dev opencv-data \
+  libgpiod-dev wget
+```
+
+Confira o módulo OpenCV Face:
+
+```bash
+test -f /usr/include/opencv4/opencv2/face.hpp \
+  && echo "OpenCV Face presente" \
+  || echo "OpenCV Face ausente"
+```
+
+Baixe o modelo LBF:
+
+```bash
+make models
+```
+
+O arquivo `models/lbfmodel.yaml` é baixado localmente e não deve ser enviado
+ao Git. Consulte `models/README.md`.
+
+Compile e execute os testes:
+
+```bash
+make clean
+make -B test
+make PI=1
+```
+
+Os testes C da FSM e do runtime não exigem câmera nem OpenCV. A compilação
+completa do DMS exige bibliotecas OpenCV compatíveis com a Raspberry Pi.
+
+## Execução manual
+
+Substitua `IP_TAILSCALE_DA_VPS` pelo endereço privado real da VPS:
+
+```bash
+sudo ./dms \
+  --server IP_TAILSCALE_DA_VPS:5000 \
+  --id DMS_001 \
+  --log /home/pi/Visao_SOE_v4_2/dms_eventos.jsonl \
+  --buzzer passive \
+  --close-ms 2000 \
+  --deep-ms 2000 \
+  --open-ms 450 \
+  --face-scale 0.65 \
+  --face-neighbors 3 \
+  --profile-cascade /usr/share/opencv4/haarcascades/haarcascade_profileface.xml \
+  --method lbf \
+  --lbf-model /home/pi/Visao_SOE_v4_2/models/lbfmodel.yaml \
+  --yaw 0.65 \
+  --ear-close-ratio 0.78 \
+  --ear-open-ratio 0.82 \
+  --stats 5
+```
+
+Não use `--sim` no ensaio físico do buzzer.
+
+## Inicialização automática na Raspberry
+
+```bash
+sudo make install-service
+sudo nano /etc/default/dms-monitor
+```
+
+Defina o IP Tailscale privado:
+
+```bash
+SOE_SERVER=IP_TAILSCALE_DA_VPS
+```
+
+Depois:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now dms-monitor.service
+sudo systemctl status dms-monitor.service --no-pager
+sudo journalctl -u dms-monitor.service -f
+```
+
+## Servidor de produção
+
+Consulte [`production/README_PRODUCAO.md`](production/README_PRODUCAO.md)
+e [`production/DEPLOY_AZURE.md`](production/DEPLOY_AZURE.md).
+
+O servidor recebe uma mensagem JSON por linha via TCP, valida os campos e
+armazena eventos no SQLite. O painel web é servido em `127.0.0.1:8000` e pode
+ser publicado somente no tailnet usando Tailscale Serve.
+
+Não exponha publicamente as portas TCP 5000 ou HTTP 8000.
+
+## Testes e resultados
+
+Consulte [`docs/VALIDACAO_V4_2.md`](docs/VALIDACAO_V4_2.md) para a matriz de
+testes, resultados observados e limitações conhecidas.
+
+Testes simulados, testes físicos na Raspberry e integração com a VPS devem ser
+registrados separadamente. Testes automatizados não substituem a validação com
+câmera e buzzer reais.
+
+## Limitações conhecidas
+
+- A precisão do LBF em câmera elevada/diagonal depende da visibilidade e da
+  qualidade dos landmarks oculares.
+- 30 FPS é a taxa solicitada; o desempenho real varia conforme Pi, câmera e carga.
+- O cliente `telemetry.c` ainda mantém a fila em RAM, não envia `event_id` e
+  não aguarda ACK. Entrega resiliente após reboot exige outbox persistente e ACK.
+- O campo `buzzer` da telemetria representa o estado lógico solicitado; não
+  substitui a validação elétrica do buzzer.
+- O projeto é um protótipo acadêmico, não um dispositivo automotivo certificado
+  nem substituto de medidas de segurança do veículo.
+
+## Segurança e publicação
+
+- Não versione senhas, tokens, chaves SSH, arquivos `.env`, bancos de dados,
+  logs de eventos ou IPs privados do tailnet.
+- Não inclua `lbfmodel.yaml` no Git; use `make models`.
+- Não inclua o binário `dms` nem arquivos `.o`.
+- O repositório ainda não declara uma licença de software. Defina uma licença
+  antes de permitir reutilização ou distribuição por terceiros.

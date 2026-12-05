@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOE · Acesso</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="brand-mark">SOE</div>
+    <p class="eyebrow">SISTEMA DE MONITORAMENTO</p>
+    <h1>Acesso privado</h1>
+    <p class="muted">Entre para consultar a telemetria do dispositivo.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="password">Senha</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit">Entrar no painel</button>
+    </form>
+    <p class="footnote">Acesso restrito à rede privada autorizada.</p>
+  </main>
+</body>
+</html>

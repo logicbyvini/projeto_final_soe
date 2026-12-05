@@ -1,0 +1,24 @@
+[Unit]
+Description=SOE - servidor TCP de telemetria
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=soe
+Group=soe
+EnvironmentFile=/etc/soe/soe.env
+WorkingDirectory=/opt/soe/app
+ExecStart=/opt/soe/venv/bin/python /opt/soe/app/server_tcp.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/soe
+
+[Install]
+WantedBy=multi-user.target

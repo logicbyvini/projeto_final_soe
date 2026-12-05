@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="30">
+  <title>SOE · Monitoramento</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark small">SOE</div>
+      <div><strong>Monitoramento SOE</strong><span>Telemetria do dispositivo embarcado</span></div>
+    </div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button-secondary" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="container">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">VISÃO GERAL</p>
+        <h1>Eventos de sonolência</h1>
+        <p class="muted">Atualização automática a cada 30 segundos.</p>
+      </div>
+      <div class="last-seen">
+        <span class="muted">Último evento recebido</span>
+        <strong>{{ summary.last_received or "Ainda não há eventos" }}</strong>
+      </div>
+    </section>
+
+    <section class="cards">
+      <article class="metric"><span>Total de eventos</span><strong>{{ summary.total or 0 }}</strong><small>Registros armazenados</small></article>
+      <article class="metric"><span>Microsonos</span><strong>{{ summary.microsleeps or 0 }}</strong><small>Inícios de episódios</small></article>
+      <article class="metric"><span>Sono profundo</span><strong>{{ summary.deep_sleeps or 0 }}</strong><small>Alertas críticos</small></article>
+      <article class="metric"><span>Distrações</span><strong>{{ summary.distractions or 0 }}</strong><small>Eventos de distração</small></article>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">ATIVIDADE</p><h2>Eventos recebidos por dia</h2></div>
+        <span class="pill">Últimos 7 dias</span>
+      </div>
+      {% if daily %}
+      <div class="bars">
+        {% for item in daily %}
+        <div class="bar-item">
+          <div class="bar-value">{{ item.total }}</div>
+          <div class="bar-track"><div class="bar-fill" style="height: {{ item.bar_width }}%"></div></div>
+          <div class="bar-label">{{ item.day[5:] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">Os eventos aparecerão aqui quando a Raspberry enviar telemetria.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">HISTÓRICO</p><h2>Últimos eventos</h2></div>
+        <span class="pill">{{ events|length }} registros exibidos</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Recebido em (UTC)</th><th>Dispositivo</th><th>Evento</th><th>Duração</th><th>Buzzer</th><th>Método</th></tr></thead>
+          <tbody>
+          {% for event in events %}
+            <tr>
+              <td class="timestamp">{{ event.received_at }}</td>
+              <td>{{ event.device_id }}</td>
+              <td><span class="event-tag {{ 'critical' if event.event_type == 'SONO_PROFUNDO' else 'normal' }}">{{ event.event_type }}</span></td>
+              <td>{{ "%.2f"|format(event.duration_s) }} s</td>
+              <td>{{ "Ativado" if event.buzzer else "Desligado" }}</td>
+              <td>{{ event.method }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="empty">Nenhum evento recebido ainda.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <footer>SOE · Servidor privado de telemetria · Dados armazenados localmente na VPS</footer>
+  </main>
+</body>
+</html>
