@@ -1,0 +1,21 @@
+# Serviço DMS V4.2 — câmera oblíqua, EAR individual e buzzer passivo.
+[Unit]
+Description=SOE DMS V4.2 - deteccao de sonolencia do motorista
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/default/dms-monitor
+DynamicUser=yes
+SupplementaryGroups=gpio video
+StateDirectory=dms
+WorkingDirectory=/var/lib/dms
+ExecStart=/usr/local/bin/dms --server ${SOE_SERVER}:5000 --log /var/lib/dms/eventos.jsonl --id DMS_001 --buzzer passive --close-ms 2000 --deep-ms 2000 --open-ms 450 --face-scale 0.65 --face-neighbors 3 --profile-cascade /usr/share/opencv4/haarcascades/haarcascade_profileface.xml --method lbf --lbf-model /usr/local/share/dms/lbfmodel.yaml --yaw 0.65 --ear-close-ratio 0.78 --ear-open-ratio 0.82 --stats 5
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_SYS_NICE
+LimitRTPRIO=99
+
+[Install]
+WantedBy=multi-user.target

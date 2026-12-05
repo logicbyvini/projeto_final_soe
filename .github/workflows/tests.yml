@@ -1,0 +1,21 @@
+name: SOE tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  c-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run C tests
+        run: make -B test
+
+  server-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run TCP server integration tests
+        working-directory: production
+        run: python3 -m unittest discover -s tests -v
